@@ -1,0 +1,29 @@
+# Só para desenvolvimento local. Em produção: Neon (Postgres) + Vercel Blob.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: tarefas
+      POSTGRES_PASSWORD: tarefas
+      POSTGRES_DB: tarefas
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+
+  blob:
+    image: ghcr.io/lafittemehdy/vercel-blob-local
+    environment:
+      BLOB_READ_WRITE_TOKEN: vercel_blob_rw_local_test
+      PORT: "3000"
+      VERCEL_BLOB_LOCAL_DIR: /data
+      VERCEL_BLOB_LOCAL_PUBLIC_URL: http://localhost:4545
+    ports:
+      - "127.0.0.1:4545:3000"
+    volumes:
+      - blobdata:/data
+
+volumes:
+  pgdata:
+  blobdata:
