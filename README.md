@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tarefas
 
-## Getting Started
+App de tarefas pessoal (PWA, foco em celular): cadastro rápido só com o título, depois classificação (categoria, prioridade, prazo, lembrete, detalhes), fotos e anexos opcionais.
 
-First, run the development server:
+Stack: Next.js 16 · Postgres (`postgres`) · Vercel Blob (privado) · Web Push.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Rodar local
+
+```powershell
+docker compose up -d      # Postgres :5432 + emulador do Vercel Blob :4545
+npm install
+npm run dev               # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` já vem com valores de dev (senha: `APP_PASSWORD`). O `db/schema.sql` roda sozinho na primeira subida do container. Para zerar: `docker compose down -v`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy na Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Suba a pasta para um repositório no GitHub e importe o projeto na Vercel.
+2. **Storage → Create Database → Neon (Postgres)** e conecte ao projeto (cria `DATABASE_URL`).
+   Rode `db/schema.sql` uma vez no SQL Editor do Neon.
+3. **Storage → Create → Blob**, com acesso **Private** (não dá para mudar depois; o app grava tudo como privado), e conecte ao projeto.
+4. Em **Settings → Environment Variables**, adicione (veja `.env.example`):
+   - `APP_PASSWORD` – sua senha de acesso (forte).
+   - `AUTH_SECRET`, `CRON_SECRET` – textos aleatórios longos e diferentes dos de dev.
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` – gere com `npx web-push generate-vapid-keys`.
+   - `VAPID_SUBJECT` – `mailto:seu-email`.
+   - **Não** crie `VERCEL_BLOB_API_URL` em produção (é só do emulador local).
+5. Deploy.
 
-## Learn More
+### Lembretes (push)
 
-To learn more about Next.js, take a look at the following resources:
+O cron da Vercel no plano Hobby roda só 1x por dia, então os lembretes são disparados por um agendador externo gratuito:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Em [cron-job.org](https://cron-job.org), crie um job a cada 10–15 min chamando
+  `GET https://SEU-APP.vercel.app/api/cron/remind` com o header
+  `Authorization: Bearer <CRON_SECRET>`.
+  Intervalos curtos (5 min) mantêm o Neon sempre acordado e podem estourar a cota grátis; o lembrete chega com atraso de até um intervalo.
+  Alternativa: plano Pro da Vercel + cron em `vercel.json`.
+- No celular: abra o app → ⚙️ → **Ativar lembretes neste aparelho**.
+  - **iPhone**: primeiro *Compartilhar → Adicionar à Tela de Início*, abra pelo ícone e só então ative (iOS 16.4+).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Instalar no celular
 
-## Deploy on Vercel
+- Android (Chrome): menu ⋮ → *Instalar app*.
+- iPhone (Safari): Compartilhar → *Adicionar à Tela de Início*.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Limites conhecidos
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Arquivos até 4 MB (limite de requisição da Vercel). Fotos são reduzidas para 1600px no celular antes do envio.
+- Precisa de internet (sem modo offline).
+- Fuso de exibição fixo em `America/Sao_Paulo` (`lib/db.ts`).

@@ -24,7 +24,7 @@ create table if not exists tasks (
 create table if not exists attachments (
   id serial primary key,
   task_id int not null references tasks(id) on delete cascade,
-  pathname text not null,
+  url text not null,
   name text not null,
   content_type text not null,
   size int not null,
